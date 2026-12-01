@@ -52,3 +52,12 @@ filtrerer bort XDG-mapper o.l.
   `/api/status` re-skanner og returnerer JSON. Deploy-ping er trådet med timeout.
 - **Manifest-drevet** kuratering + auto-discovery av resten.
 - Kun Python-stdlib, ingen pakker, lav minnebruk (passer den RAM-sulten boksen).
+
+## Tester
+
+```sh
+pip install pytest
+pytest -q tests
+```
+
+Cache-TTL: `DASH_CACHE_TTL` (sekunder, standard 5). Lokal `manifest.json` brukes hvis den finnes, ellers `manifest.example.json`.

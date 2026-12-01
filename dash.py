@@ -14,6 +14,7 @@ import sys
 import json
 import time
 import socket
+import threading
 import subprocess
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,7 +27,14 @@ MANIFEST = os.path.join(HERE, "manifest.json")
 if not os.path.exists(MANIFEST):  # local manifest is private; fall back to the example
     MANIFEST = os.path.join(HERE, "manifest.example.json")
 INDEX = os.path.join(HERE, "index.html")
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8899
+def _port_from_argv(default=8899):
+    """Port from argv only when run as a script; importing must never parse argv."""
+    if __name__ == "__main__" and len(sys.argv) > 1:
+        return int(sys.argv[1])
+    return default
+
+
+PORT = _port_from_argv()
 
 KNOWN_PORTS = {
     11434: "Ollama", 11435: "Ollama", 8000: "FastAPI / Python",
@@ -116,19 +124,26 @@ def scan_services():
 
 
 def git_info(path):
-    gitdir = os.path.join(path, ".git")
-    if not os.path.isdir(gitdir):
+    """Branch, dirty flag and last commit. Read-only and lock-free
+    (--no-optional-locks) so it never fights a git command you run yourself."""
+    if not os.path.isdir(os.path.join(path, ".git")):
         return None
+
     def g(args):
         try:
-            return subprocess.run(["git", "-C", path] + args,
-                                  capture_output=True, text=True, timeout=4).stdout.strip()
+            r = subprocess.run(["git", "--no-optional-locks", "-C", path] + args,
+                               capture_output=True, text=True, timeout=4)
+            return r.stdout if r.returncode == 0 else ""
         except Exception:
             return ""
-    branch = g(["rev-parse", "--abbrev-ref", "HEAD"]) or "?"
-    last_ts = g(["log", "-1", "--format=%ct"])
-    last_msg = g(["log", "-1", "--format=%s"])
-    dirty = bool(g(["status", "--porcelain"]))
+
+    branch, dirty = "?", False
+    for line in g(["status", "--porcelain=v2", "--branch"]).splitlines():
+        if line.startswith("# branch.head "):
+            branch = line.split(" ", 2)[2] or "?"
+        elif line and not line.startswith("#"):
+            dirty = True
+    last_ts, _, last_msg = g(["log", "-1", "--format=%ct%x1f%s"]).strip().partition("\x1f")
     info = {"branch": branch, "dirty": dirty, "last_msg": last_msg[:80]}
     if last_ts.isdigit():
         info["last_ts"] = int(last_ts)
@@ -237,6 +252,39 @@ def assess(meta, path, ports, recent_days):
     return entry
 
 
+_WORKERS = 8
+
+
+def _errored(key, meta, path, exc):
+    return {"label": meta.get("label", key), "dir": key, "path": path,
+            "category": meta.get("category", "Ukategorisert"), "tags": meta.get("tags", []),
+            "note": meta.get("note", ""), "exists": os.path.isdir(path), "mtime": None,
+            "git": None, "build": None, "port": None, "deploy": None,
+            "state": "error", "error": str(exc)[:200]}
+
+
+def _unlisted_entry(full, recent_days):
+    """Describe a directory under ~ that is not in the manifest (None if unreadable)."""
+    try:
+        mtime = dir_mtime(full)
+        has_fap = False
+        dist = os.path.join(full, "dist")
+        if os.path.isdir(dist):
+            has_fap = any(f.endswith(".fap") for f in os.listdir(dist))
+        recent = bool(mtime) and time.time() - mtime < recent_days * 86400
+        name = os.path.basename(full)
+        return {
+            "label": name, "dir": name, "path": full,
+            "category": "Ukategorisert", "tags": [], "note": "",
+            "exists": True, "mtime": mtime, "git": git_info(full),
+            "build": {"count": 1, "glob": "dist/*.fap", "newest_ts": None} if has_fap else None,
+            "port": None, "deploy": None,
+            "state": "built" if has_fap else ("active" if recent else "idle"),
+        }
+    except Exception:
+        return None
+
+
 def build_status():
     man = load_manifest()
     settings = man.get("settings", {})
@@ -254,16 +302,22 @@ def build_status():
         s["project"] = port_to_proj.get(s["port"])
         s["known"] = bool(s["label"] or s["project"] or s["proc"])
 
-    entries = []
-    for key, meta in projects.items():
+    def safe_assess(item):
+        key, meta = item
         path = os.path.join(HOME, key)
-        entries.append(assess(meta, path, ports, recent_days))
+        try:
+            return assess(meta, path, ports, recent_days)
+        except Exception as exc:  # one broken project must not blank the board
+            return _errored(key, meta, path, exc)
+
+    with ThreadPoolExecutor(max_workers=_WORKERS) as ex:
+        entries = list(ex.map(safe_assess, projects.items()))
 
     # threaded deploy pings
     timeout = settings.get("deploy_timeout", 2.5)
     todo = [e for e in entries if e.get("deploy")]
     if todo:
-        with ThreadPoolExecutor(max_workers=min(8, len(todo))) as ex:
+        with ThreadPoolExecutor(max_workers=min(_WORKERS, len(todo))) as ex:
             futs = {ex.submit(ping, e["deploy"]["url"], timeout): e for e in todo}
             for fut in as_completed(futs):
                 e = futs[fut]
@@ -272,36 +326,23 @@ def build_status():
                 if res["ok"] and e["state"] not in ("live",):
                     e["state"] = "live"
 
-    # unlisted dirs under ~
+    # unlisted dirs under ~, described in parallel
     unlisted = []
     if settings.get("home_scan", True):
         ignore = set(settings.get("ignore_dirs", []))
         known = set(projects.keys())
+        candidates = []
         try:
             for name in sorted(os.listdir(HOME)):
-                if name.startswith("."):
-                    continue
                 full = os.path.join(HOME, name)
-                if not os.path.isdir(full):
+                if name.startswith(".") or name in known or name in ignore:
                     continue
-                if name in known or name in ignore:
-                    continue
-                g = git_info(full)
-                has_fap = False
-                dist = os.path.join(full, "dist")
-                if os.path.isdir(dist):
-                    has_fap = any(f.endswith(".fap") for f in os.listdir(dist))
-                unlisted.append({
-                    "label": name, "dir": name, "path": full,
-                    "category": "Ukategorisert", "tags": [], "note": "",
-                    "exists": True, "mtime": dir_mtime(full),
-                    "git": g, "build": {"count": 1, "glob": "dist/*.fap", "newest_ts": None} if has_fap else None,
-                    "port": None, "deploy": None,
-                    "state": "built" if has_fap else (
-                        "active" if dir_mtime(full) and time.time() - dir_mtime(full) < recent_days * 86400 else "idle"),
-                })
+                if os.path.isdir(full):
+                    candidates.append(full)
         except OSError:
             pass
+        with ThreadPoolExecutor(max_workers=_WORKERS) as ex:
+            unlisted = [e for e in ex.map(lambda p: _unlisted_entry(p, recent_days), candidates) if e]
 
     all_entries = entries + unlisted
     counts = {}
@@ -322,6 +363,22 @@ def build_status():
     }
 
 
+# Short-lived cache: several open tabs or a 30s auto-refresh must not re-run
+# every git/ss call each time. Concurrent callers wait for one scan instead of
+# starting their own.
+_CACHE = {"ts": 0.0, "data": None}
+_CACHE_LOCK = threading.Lock()
+CACHE_TTL = float(os.environ.get("DASH_CACHE_TTL", "5"))
+
+
+def cached_status():
+    with _CACHE_LOCK:
+        if _CACHE["data"] is None or time.time() - _CACHE["ts"] >= CACHE_TTL:
+            _CACHE["data"] = build_status()
+            _CACHE["ts"] = time.time()
+        return _CACHE["data"]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass  # quiet
@@ -338,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/status"):
             try:
-                payload = json.dumps(build_status())
+                payload = json.dumps(cached_status())
                 self._send(200, payload, "application/json")
             except Exception as e:
                 self._send(500, json.dumps({"error": str(e)}), "application/json")
@@ -354,6 +411,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global PORT
+    PORT = _port_from_argv()
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}/"
     print(f"\n  YEETUZ-X Dash  ->  {url}")
