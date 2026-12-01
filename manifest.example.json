@@ -1,0 +1,55 @@
+{
+  "_comment": "YEETUZ-X Dash manifest. Keyed by directory name under ~. Edit freely. Fields: label, category, tags[], note, deploy (URL to ping), port (int to check if listening), build (glob under the dir to detect build artifacts). Any dir under ~ not listed here shows up in the 'Ukategorisert' section automatically.",
+  "settings": {
+    "home_scan": true,
+    "deploy_timeout": 2.5,
+    "recent_days": 7,
+    "ignore_dirs": [
+      "Downloads",
+      "Documents",
+      "Desktop",
+      "Pictures",
+      "Music",
+      "Videos",
+      "Public",
+      "Templates",
+      "snap",
+      "go",
+      "node_modules",
+      "archives",
+      "logs"
+    ]
+  },
+  "projects": {
+    "yeetuz-flow": {
+      "label": "yeetuz-flow",
+      "category": "Web & Services",
+      "tags": [
+        "n8n-style",
+        "workflow",
+        "ollama"
+      ],
+      "note": "self-hosted workflow platform",
+      "port": 8000
+    },
+    "statediff": {
+      "label": "statediff",
+      "category": "Web & Services",
+      "tags": [
+        "go",
+        "cli",
+        "forensics"
+      ],
+      "note": "signed system-state snapshot/diff",
+      "build": "statediff"
+    },
+    "my-project": {
+      "label": "My project",
+      "category": "Misc",
+      "tags": [
+        "example"
+      ],
+      "note": "replace with your own projects"
+    }
+  }
+}

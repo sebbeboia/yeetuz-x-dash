@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YEETUZ-X Dash</title>
+<style>
+  :root{
+    --bg:#0a0906; --panel:#120f09; --panel2:#17130b; --line:#2a2113;
+    --amber:#ffb000; --amber-dim:#c98a1e; --ink:#f3e9d2;
+    --muted:#9a845a; --faint:#6b5c3c;
+    --live:#36d399; --built:#ffb000; --active:#38bdf8; --idle:#6b7280; --missing:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1100px 600px at 80% -10%, rgba(255,176,0,.06), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font:14px/1.5 ui-monospace,"JetBrains Mono","SFMono-Regular",Menlo,Consolas,monospace;
+    min-height:100vh; padding:0 16px 64px;
+  }
+  a{color:var(--amber);text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto}
+
+  header{position:sticky;top:0;z-index:5;padding:18px 0 12px;
+    background:linear-gradient(var(--bg) 70%, transparent);
+    border-bottom:1px solid var(--line);margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .logo{font-weight:700;letter-spacing:.18em;font-size:20px;color:var(--amber);
+    text-shadow:0 0 18px rgba(255,176,0,.35)}
+  .logo b{color:var(--ink)}
+  .sub{color:var(--faint);font-size:12px}
+  .spacer{flex:1}
+  .meta{color:var(--muted);font-size:12px;text-align:right}
+  .meta #upd{color:var(--amber-dim)}
+
+  .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+  input#q{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);
+    color:var(--ink);padding:9px 12px;border-radius:8px;font:inherit;outline:none}
+  input#q:focus{border-color:var(--amber-dim);box-shadow:0 0 0 2px rgba(255,176,0,.12)}
+  button.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    padding:9px 12px;border-radius:8px;font:inherit;cursor:pointer}
+  button.btn:hover{border-color:var(--amber-dim)}
+
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;
+    border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:12px;
+    color:var(--muted);user-select:none}
+  .chip:hover{border-color:var(--amber-dim)}
+  .chip.on{color:var(--ink);border-color:var(--amber-dim);background:var(--panel2)}
+  .chip .n{color:var(--ink);font-weight:700}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 8px currentColor}
+  .s-live{color:var(--live)} .s-built{color:var(--built)} .s-active{color:var(--active)}
+  .s-idle{color:var(--idle)} .s-missing{color:var(--missing)}
+
+  h2.cat{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber-dim);
+    margin:28px 0 12px;display:flex;align-items:center;gap:10px}
+  h2.cat::after{content:"";height:1px;flex:1;background:var(--line)}
+  h2.cat .c{color:var(--faint);letter-spacing:0;font-size:11px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 14px;
+    position:relative;overflow:hidden;transition:border-color .15s,transform .15s}
+  .card:hover{border-color:var(--amber-dim);transform:translateY(-1px)}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:currentColor}
+  .card.s-live{color:var(--live)} .card.s-built{color:var(--built)}
+  .card.s-active{color:var(--active)} .card.s-idle{color:var(--idle)} .card.s-missing{color:var(--missing)}
+
+  .ctop{display:flex;align-items:flex-start;gap:9px}
+  .name{color:var(--ink);font-weight:700;font-size:14px;line-height:1.3}
+  .badge{margin-left:auto;font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+    padding:3px 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+  .path{color:var(--faint);font-size:11px;margin:5px 0 0;cursor:pointer}
+  .path:hover{color:var(--amber-dim)}
+  .note{color:var(--muted);font-size:12px;margin:8px 0 0;font-style:italic}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .tag{font-size:10px;color:var(--amber-dim);background:rgba(255,176,0,.07);
+    border:1px solid var(--line);border-radius:5px;padding:2px 6px}
+  .sig{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:var(--muted);
+    border-top:1px solid var(--line);padding-top:9px}
+  .sig b{color:var(--ink);font-weight:600}
+  .sig .ok{color:var(--live)} .sig .no{color:var(--missing)}
+
+  .svcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+  .svc{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    display:flex;align-items:center;gap:11px}
+  .svc .port{font-size:17px;font-weight:700;color:var(--live);min-width:52px;
+    text-shadow:0 0 10px rgba(54,211,153,.3)}
+  .svc .meta2{min-width:0}
+  .svc .lbl{color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .svc .proc{color:var(--muted);font-size:11px}
+  .svc .scope{margin-left:auto;font-size:9px;letter-spacing:.08em;text-transform:uppercase;
+    padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--amber-dim);white-space:nowrap}
+  .svc .scope.sc-tailscale{color:#8b7cff;border-color:#3a3360}
+  .svc .scope.sc-alle{color:var(--missing);border-color:#4a1f1f}
+  .svc.dim .port{color:var(--idle);text-shadow:none}
+  .svc .proj{color:var(--amber-dim);font-size:11px}
+  .morsvc{color:var(--faint);font-size:11px;margin-top:8px}
+
+  .mwrap{display:grid;grid-template-columns:minmax(210px,300px) 1fr;gap:12px;align-items:start}
+  @media(max-width:680px){.mwrap{grid-template-columns:1fr}}
+  .mcards{display:flex;flex-direction:column;gap:8px}
+  .mstat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;
+    position:relative;overflow:hidden;color:var(--faint)}
+  .mstat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:currentColor}
+  .mstat.s-live{color:var(--live)} .mstat.s-built{color:var(--built)} .mstat.s-idle{color:var(--idle)}
+  .mstat .k{color:var(--muted);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+  .mstat .v{color:var(--ink);font-size:15px;font-weight:700;margin-top:2px;font-family:inherit}
+  .mstat .v.small{font-size:12px;font-weight:600;color:var(--amber-dim)}
+  .mlog{background:#0c0a06;border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-size:11px;line-height:1.65;max-height:230px;overflow:auto}
+  .mlog .logline{color:var(--muted);white-space:pre-wrap;word-break:break-word}
+  .mlog .logline:last-child{color:var(--ink)}
+  .mlog .logline.new{color:var(--amber);font-weight:600}
+  .empty{color:var(--faint);text-align:center;padding:60px 0}
+  footer{color:var(--faint);font-size:11px;text-align:center;margin-top:40px}
+  .err{color:var(--missing);border:1px solid var(--missing);border-radius:8px;padding:10px;margin-top:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"><b>YEETUZ-X</b> DASH</div>
+      <div class="sub" id="host">·</div>
+      <div class="spacer"></div>
+      <div class="meta">
+        <div id="total">·</div>
+        <div>oppdatert <span id="upd">—</span></div>
+      </div>
+    </div>
+    <div class="bar">
+      <input id="q" placeholder="søk: navn, tag, mappe…" autocomplete="off">
+      <button class="btn" id="refresh">↻ refresh</button>
+      <button class="btn" id="auto">auto: på</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div id="services"></div>
+  <div id="momentum"></div>
+  <div id="board"></div>
+  <footer>YEETUZ-X Dash · leser live fra maskina · <span id="gen"></span></footer>
+</div>
+
+<script>
+const STATES = [
+  ["live","oppe",    "s-live"],
+  ["built","bygd",   "s-built"],
+  ["active","aktiv", "s-active"],
+  ["idle","idle",    "s-idle"],
+  ["missing","mangler","s-missing"],
+];
+let DATA=null, filterState=null, auto=true, timer=null;
+
+function rel(ts){
+  if(!ts) return "—";
+  const s=Math.floor(Date.now()/1000)-ts;
+  if(s<60) return s+"s siden";
+  if(s<3600) return Math.floor(s/60)+"m siden";
+  if(s<86400) return Math.floor(s/3600)+"t siden";
+  const d=Math.floor(s/86400);
+  if(d<60) return d+"d siden";
+  return Math.floor(d/30)+"mnd siden";
+}
+function esc(s){return (s||"").replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function sigHtml(e){
+  const bits=[];
+  if(e.git){
+    bits.push(`<span>git <b>${esc(e.git.branch)}</b>${e.git.dirty?' <span class="no">*dirty</span>':''}</span>`);
+    if(e.git.last_ts) bits.push(`<span>commit <b>${rel(e.git.last_ts)}</b></span>`);
+  }
+  if(e.build) bits.push(`<span>bygg <b class="${e.build.count?'ok':'no'}">${e.build.count}</b></span>`);
+  if(e.port) bits.push(`<span>:${e.port.num} <b class="${e.port.listening?'ok':'no'}">${e.port.listening?'oppe':'av'}</b></span>`);
+  if(e.deploy) bits.push(`<span>deploy <b class="${e.deploy.ok?'ok':'no'}">${e.deploy.ok?(e.deploy.code||'ok'):'nede'}</b></span>`);
+  if(e.exists && e.mtime) bits.push(`<span>endret <b>${rel(e.mtime)}</b></span>`);
+  return bits.length?`<div class="sig">${bits.join("")}</div>`:"";
+}
+
+function card(e){
+  const st=e.state||"idle";
+  const lbl=(STATES.find(s=>s[0]===st)||[,st])[1];
+  return `<div class="card s-${st}" data-state="${st}" data-search="${esc((e.label+' '+e.dir+' '+(e.tags||[]).join(' ')+' '+e.note).toLowerCase())}">
+    <div class="ctop">
+      <div><div class="name">${esc(e.label)}</div></div>
+      <span class="badge">${lbl}</span>
+    </div>
+    <div class="path" title="klikk for å kopiere" data-copy="${esc(e.path)}">~/${esc(e.dir)}</div>
+    ${e.note?`<div class="note">${esc(e.note)}</div>`:""}
+    ${(e.tags&&e.tags.length)?`<div class="tags">${e.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`:""}
+    ${sigHtml(e)}
+  </div>`;
+}
+
+function render(){
+  if(!DATA) return;
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  const all=[...DATA.projects, ...DATA.unlisted];
+  // category order: keep manifest order of appearance, Ukategorisert last
+  const cats=[];
+  for(const e of all){ if(!cats.includes(e.category)) cats.push(e.category); }
+  cats.sort((a,b)=> (a==="Ukategorisert")-(b==="Ukategorisert"));
+
+  let html="", shown=0;
+  for(const cat of cats){
+    let items=all.filter(e=>e.category===cat);
+    if(filterState) items=items.filter(e=>e.state===filterState);
+    if(q) items=items.filter(e=>(e.label+' '+e.dir+' '+(e.tags||[]).join(' ')+' '+e.note).toLowerCase().includes(q));
+    if(!items.length) continue;
+    shown+=items.length;
+    html+=`<h2 class="cat">${esc(cat)} <span class="c">${items.length}</span></h2><div class="grid">${items.map(card).join("")}</div>`;
+  }
+  const board=document.getElementById("board");
+  board.innerHTML = shown? html : `<div class="empty">ingen treff</div>`;
+  board.querySelectorAll(".path").forEach(p=>p.onclick=()=>{
+    navigator.clipboard?.writeText(p.dataset.copy); p.textContent="✓ kopiert"; setTimeout(()=>p.textContent="~/"+p.dataset.copy.split("/").pop(),900);
+  });
+}
+
+function chips(){
+  const c=DATA.counts||{};
+  const el=document.getElementById("chips");
+  el.innerHTML = STATES.map(([k,lbl,cls])=>
+    `<span class="chip ${filterState===k?'on':''}" data-k="${k}">
+      <span class="dot ${cls}"></span>${lbl} <span class="n">${c[k]||0}</span></span>`
+  ).join("") + `<span class="chip ${!filterState?'on':''}" data-k="">alle <span class="n">${DATA.total}</span></span>`;
+  el.querySelectorAll(".chip").forEach(ch=>ch.onclick=()=>{
+    filterState = ch.dataset.k || null; chips(); render();
+  });
+}
+
+function renderServices(){
+  const svcs=DATA.services||[];
+  const el=document.getElementById("services");
+  if(!svcs.length){ el.innerHTML=""; return; }
+  const known=svcs.filter(s=>s.known);
+  const other=svcs.filter(s=>!s.known);
+  const scopeCls=s=> s.scope==="tailscale"?"sc-tailscale":(s.scope==="alle nett"?"sc-alle":"");
+  const cards=known.map(s=>`
+    <div class="svc">
+      <div class="port">${s.port}</div>
+      <div class="meta2">
+        <div class="lbl">${esc(s.label||s.proc||"tjeneste")}</div>
+        <div class="proc">${s.project?`<span class="proj">↳ ${esc(s.project)}</span>`:(s.proc?esc(s.proc):"&nbsp;")}</div>
+      </div>
+      <span class="scope ${scopeCls(s)}">${esc(s.scope)}</span>
+    </div>`).join("");
+  let more="";
+  if(other.length){
+    more=`<div class="morsvc">+ ${other.length} andre lyttere: ${other.map(s=>s.port+(s.scope==="tailscale"?"ᵗ":"")).join(", ")}</div>`;
+  }
+  el.innerHTML=`<h2 class="cat">Tjenester <span class="c">${known.length} aktive</span></h2>
+    <div class="svcgrid">${cards}</div>${more}`;
+}
+
+function renderMomentum(){
+  const m=DATA.momentum;
+  const el=document.getElementById("momentum");
+  if(!m){ el.innerHTML=""; return; }
+  const utd=m.up_to_date;
+  const cls = utd===true?"s-live":(utd===false?"s-built":"s-idle");
+  const txt = utd===true?"oppdatert":(utd===false?"nytt bygg tilgjengelig":"ukjent");
+  let checked="—";
+  if(m.last_checked){ const d=new Date(m.last_checked); if(!isNaN(d)) checked=rel(Math.floor(d.getTime()/1000)); }
+  const log=(m.log&&m.log.length)
+    ? m.log.map(l=>`<div class="logline${/NEW BUILD/.test(l)?' new':''}">${esc(l)}</div>`).join("")
+    : `<div class="logline" style="color:var(--faint)">ingen loggføringer ennå</div>`;
+  el.innerHTML=`<h2 class="cat">Momentum dev-watch <span class="c">${esc(txt)}</span></h2>
+    <div class="mwrap">
+      <div class="mcards">
+        <div class="mstat ${cls}"><div class="k">installert</div><div class="v">${esc(m.installed||"?")}</div></div>
+        <div class="mstat ${cls}"><div class="k">nyeste dev</div><div class="v">${esc(m.latest_seen||"?")}</div></div>
+        <div class="mstat s-idle"><div class="k">sist sjekket</div><div class="v small">${esc(checked)}</div></div>
+      </div>
+      <div class="mlog">${log}</div>
+    </div>`;
+}
+
+async function load(){
+  try{
+    const r=await fetch("/api/status",{cache:"no-store"});
+    DATA=await r.json();
+    document.getElementById("host").textContent="· "+DATA.host+" · "+DATA.home;
+    document.getElementById("total").textContent=DATA.total+" prosjekter";
+    document.getElementById("upd").textContent=new Date(DATA.generated*1000).toLocaleTimeString("no-NO");
+    document.getElementById("gen").textContent="host "+DATA.host;
+    chips(); renderServices(); renderMomentum(); render();
+  }catch(e){
+    document.getElementById("board").innerHTML=`<div class="err">klarte ikke hente status: ${esc(''+e)}</div>`;
+  }
+}
+
+document.getElementById("q").addEventListener("input",render);
+document.getElementById("refresh").onclick=load;
+document.getElementById("auto").onclick=function(){
+  auto=!auto; this.textContent="auto: "+(auto?"på":"av");
+  if(auto){ timer=setInterval(load,30000); } else { clearInterval(timer); }
+};
+load();
+timer=setInterval(load,30000);
+</script>
+</body>
+</html>
